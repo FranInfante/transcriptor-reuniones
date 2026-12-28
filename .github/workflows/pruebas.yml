@@ -36,7 +36,7 @@ jobs:
         if: always()
         with: {name: ventana-linux, path: "ventana.*"}
       - name: Desinstalar
-        run: ./instalar.sh --quitar && test ! -e ~/.config/autostart/reuniones-auto.desktop && ls ~/TranscriptorReuniones/grabaciones
+        run: (~/TranscriptorReuniones/auto.sh & sleep 5; ./instalar.sh --quitar; sleep 35; ! pgrep -f autoreunion.pyw) && test ! -e ~/.config/autostart/reuniones-auto.desktop && ls ~/TranscriptorReuniones/grabaciones
   windows:
     runs-on: windows-2025
     timeout-minutes: 25

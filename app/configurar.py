@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import plataforma as so  # noqa: E402
 
+APAGADA = so.DATOS / "auto-apagada"  # mientras exista, nada enciende la automática por su cuenta
 VOCES = so.MODELOS / "voces"
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 SEGMENTADOR = (f"{BASE}/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2",
@@ -91,7 +92,10 @@ def claude(quitar=False):
         if f.exists():
             shutil.copy2(f, f.with_name(f"{f.name}.antes-reuniones-{datetime.now():%Y%m%d-%H%M%S}"))
         tmp = f.with_name(f.name + ".tmp")
-        tmp.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.unlink(missing_ok=True)
+        # puede llevar claves de otros servidores: solo para su dueño desde el primer byte
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as s:
+            json.dump(c, s, ensure_ascii=False, indent=2)
         os.replace(tmp, f)
         hechos.append("Claude de escritorio")
     cli = shutil.which("claude")
@@ -156,11 +160,18 @@ def accesos_linux(auto, quitar=False):
 
 
 def parar_auto():
+    """Cierra la automática. En Linux, primero auto.sh: si no, la volvería a levantar."""
     import psutil
-    for p in psutil.process_iter(["cmdline"]):
-        if any(str(x).endswith("autoreunion.pyw") and str(so.AQUI) in str(x) for x in p.info["cmdline"] or []):
+    for guion in (str(so.DATOS / "auto.sh"), str(so.AQUI / "autoreunion.pyw")):
+        ps = [p for p in psutil.process_iter(["cmdline"]) if guion in (p.info["cmdline"] or [])]
+        for p in ps:
             try:
                 p.terminate()
+            except psutil.Error:
+                pass
+        for p in psutil.wait_procs(ps, timeout=5)[1]:
+            try:
+                p.kill()
             except psutil.Error:
                 pass
 
@@ -174,9 +185,10 @@ def main():
     a = ap.parse_args()
     accesos = accesos_windows if so.WINDOWS else accesos_linux
     if a.quitar:
+        APAGADA.touch()
+        parar_auto()
         accesos(False, quitar=True)
         claude(quitar=True)
-        parar_auto()
         print(f"Quitado. Tus grabaciones siguen en {so.DATOS / 'grabaciones'}")
         return
     nombre = a.nombre or so.config().get("nombre")
@@ -186,6 +198,11 @@ def main():
     if not a.sin_modelos:
         print("Descargando los modelos…")
         modelos()
+    if a.sin_auto:
+        parar_auto()
+        APAGADA.touch()
+    else:
+        APAGADA.unlink(missing_ok=True)
     accesos(not a.sin_auto)
     hechos = [] if a.sin_claude else claude()
     if not a.sin_auto:

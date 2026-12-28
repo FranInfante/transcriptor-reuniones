@@ -53,7 +53,7 @@ def limpiar_titulo(t):
     t = re.sub(COLAS_TITULO, "", t, flags=re.I)  # «Reunión | Microsoft Teams - Google Chrome»
     t = re.sub(r"^(meet|zoom)\s*[-–]\s*", "", t, flags=re.I)
     t = re.sub(r"^\(\d+\)\s*", "", t)  # «(3) Discord»
-    return t.strip()
+    return r.sin_etiquetas(t).strip()
 
 
 def reunion_de(n):
@@ -79,6 +79,17 @@ def reunion_de(n):
     return plat, (buenos[0] if buenos else "")
 
 
+def matar(proc):
+    """El proceso y sus hijos (el python del venv lanza otro debajo)."""
+    try:
+        p = psutil.Process(proc.pid)
+        for q in [*p.children(recursive=True), p]:
+            q.kill()
+        proc.wait(10)
+    except Exception:
+        pass
+
+
 class Auto:
     def __init__(self):
         self.ev = threading.Event()
@@ -90,6 +101,7 @@ class Auto:
         self.indicador = None
         self.orden = None          # "parar" / "descartar" desde el indicador, "apagar" desde la luz
         self.luz = None
+        self.partes = []           # (carpeta, transcripción) ya cerradas de esta misma reunión
 
     def reunion_ahora(self):
         """(plataforma, título, app) de la reunión con micro abierto, si la hay. Manda la que ya se está grabando."""
@@ -195,6 +207,7 @@ class Auto:
         self.g = r.Grabadora(carpeta=nombre, meta={"plataforma": plataforma, "titulo": titulo, "auto": True,
                                                    "proceso": app})
         self.app_nombre = app
+        self.partes = []
         self.sin_micro_desde = None
         log.info("EMPIEZA %s (%s, %s) -> %s", plataforma, app, titulo or "sin título", self.g.carpeta)
         self.indicador = so.lanzar([so.python(ventana=True), str(AQUI / "indicador.pyw"),
@@ -207,6 +220,7 @@ class Auto:
         """El dispositivo de audio cambió a mitad (cascos Bluetooth, USB): cerrar esta parte y seguir en otra."""
         viejo = self.g
         cola = viejo.parar()  # esta parte se transcribe por su cuenta
+        self.partes.append((viejo.carpeta, cola))
         time.sleep(2)  # que el sistema termine de montar el dispositivo nuevo
         n = int(viejo.meta.get("parte", 1)) + 1
         base = viejo.carpeta.name.split("_parte")[0]
@@ -227,16 +241,14 @@ class Auto:
         if self.luz:
             self.luz.poner("verde", "Reunión automática: escuchando")
         if ind and ind.poll() is None:  # el python del venv lanza un hijo con la ventana: cerrar el árbol entero
-            try:
-                for p in psutil.Process(ind.pid).children(recursive=True):
-                    p.kill()
-            except psutil.Error:
-                pass
-            ind.terminate()
+            matar(ind)
         if descartar:
             g.cerrar()
+            for carpeta, cola in self.partes:  # también las partes anteriores si hubo cambio de cascos
+                matar(cola)
+                so.a_la_papelera(carpeta)
             so.a_la_papelera(g.carpeta)
-            log.info("DESCARTADA (a la papelera) %s", g.carpeta.name)
+            log.info("DESCARTADA (a la papelera) %s", ", ".join(c.name for c in [*(p[0] for p in self.partes), g.carpeta]))
             return
         cola = g.parar()
         log.info("PARA (%s) %s, %d s; transcribiendo", motivo, g.carpeta.name, g.meta.get("duracion_s", 0))

@@ -15,12 +15,29 @@ faltan=()
 command -v pactl >/dev/null || faltan+=(pulseaudio-utils)
 command -v curl >/dev/null || faltan+=(curl)
 command -v xprop >/dev/null || faltan+=(x11-utils)
-ldconfig -p | grep -q libxcb-cursor || faltan+=(libxcb-cursor0)
-ldconfig -p | grep -q 'libpulse\.so' || faltan+=(libpulse0)
+librerias="$(ldconfig -p)"
+while read -r lib paquete; do
+  grep -q "$lib" <<<"$librerias" || faltan+=("$paquete")
+done <<'LISTA'
+libpulse.so.0 libpulse0
+libEGL.so.1 libegl1
+libGL.so.1 libgl1
+libxkbcommon.so.0 libxkbcommon0
+libxkbcommon-x11.so.0 libxkbcommon-x11-0
+libdbus-1.so.3 libdbus-1-3
+libfontconfig.so.1 libfontconfig1
+libxcb-cursor.so.0 libxcb-cursor0
+libxcb-icccm.so.4 libxcb-icccm4
+libxcb-image.so.0 libxcb-image0
+libxcb-keysyms.so.1 libxcb-keysyms1
+libxcb-render-util.so.0 libxcb-render-util0
+libxcb-shape.so.0 libxcb-shape0
+libxcb-xinerama.so.0 libxcb-xinerama0
+LISTA
 if [ ${#faltan[@]} -gt 0 ]; then
   if command -v apt-get >/dev/null; then
     echo "    Faltan paquetes del sistema (pide tu contraseña): ${faltan[*]}"
-    sudo apt-get install -y "${faltan[@]}"
+    sudo apt-get update -q; sudo apt-get install -y "${faltan[@]}"
   else
     echo "Instala con tu gestor de paquetes el equivalente a: ${faltan[*]} y vuelve a lanzarlo." >&2; exit 1
   fi

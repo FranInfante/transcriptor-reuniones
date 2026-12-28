@@ -70,7 +70,7 @@ def limpio(titulo):
 
 
 def titulo_de(x):
-    return limpio(x["titulo"]) or x["carpeta"].name
+    return limpio(x["titulo"]) or r.sin_etiquetas(x["carpeta"].name)
 
 
 def mmss(s):

@@ -253,6 +253,8 @@ class Grabadora:
         self._hilos = [threading.Thread(target=self._pista, args=(d, f), daemon=True)
                        for d, f in ((self.mic, "yo.wav"), (self.salida, "ellos.wav"))]
         GRABACIONES.mkdir(parents=True, exist_ok=True)
+        if not so.WINDOWS:
+            os.chmod(DATOS, 0o700)  # las reuniones, solo para su dueño
         EN_CURSO.write_text(f"{self.carpeta}\n{os.getpid()}", encoding="utf-8")
         for h in self._hilos:
             h.start()
@@ -498,6 +500,11 @@ def transcribir(carpeta):
     print(f"✓ {carpeta / 'transcripcion.md'}  ({len(final)} intervenciones, {len({q for _t, q, _x in final})} voces)", flush=True)
 
 
+def sin_etiquetas(t):
+    """El título lo pone quien convoca (o la página web): que la ventana nunca lo lea como HTML."""
+    return re.sub(r"[\x00-\x1f]", " ", t).replace("<", "‹").replace(">", "›")
+
+
 def listar_reuniones(base=None):
     """Una entrada por carpeta de reunión: fecha, hora, plataforma, título, duración, transcripción.
     Las antiguas (sin reunion.json) salen como «manual», con la hora y duración sacadas de yo.wav."""
@@ -520,7 +527,7 @@ def listar_reuniones(base=None):
         if dur is None and wav.exists():
             dur = max(0, wav.stat().st_size - 44) / (TASA * 2)
         out.append({"carpeta": d, "inicio": ini, "plataforma": m.get("plataforma", "manual"),
-                    "titulo": m.get("titulo") or d.name[11:], "duracion_s": dur or 0,
+                    "titulo": sin_etiquetas(m.get("titulo") or d.name[11:]), "duracion_s": dur or 0,
                     "transcripcion": (d / "transcripcion.md").exists(), "auto": m.get("auto", False)})
     return sorted(out, key=lambda x: x["inicio"], reverse=True)
 
