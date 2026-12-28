@@ -1,0 +1,9 @@
+grabaciones/
+modelos/
+venv/
+config.json
+__pycache__/
+*.wav
+*.npz
+*.log
+dist/

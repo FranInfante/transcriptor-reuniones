@@ -1,0 +1,63 @@
+name: pruebas
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq pulseaudio espeak-ng xvfb imagemagick x11-apps
+      - name: Instalar en un equipo limpio
+        run: |
+          mkdir -p ~/.config/Claude && echo '{"mcpServers":{"otro":{"command":"x"}}}' > ~/.config/Claude/claude_desktop_config.json
+          ./instalar.sh --nombre Prueba
+          pkill -f auto.sh || true; pkill -f autoreunion.pyw || true
+          python3 -c "import json,os;c=json.load(open(os.path.expanduser('~/.config/Claude/claude_desktop_config.json')))['mcpServers'];assert {'otro','reuniones'}<=set(c),c"
+          cat ~/.config/autostart/reuniones-auto.desktop ~/TranscriptorReuniones/auto.sh
+      - run: |
+          espeak-ng -v es -s 140 -w a.wav "Hola, buenos días. Hoy tenemos que revisar el presupuesto de la web nueva."
+          espeak-ng -v es+f3 -s 140 -w b.wav "De acuerdo. El presupuesto son tres mil euros y la fecha de entrega es el viernes."
+      - name: Transcribir y conexión con Claude
+        run: time ~/TranscriptorReuniones/venv/bin/python tests/reunion_falsa.py ~/TranscriptorReuniones/app a.wav b.wav
+      - name: Grabación automática
+        run: xvfb-run -a bash tests/auto_linux.sh
+      - name: Ventana
+        run: |
+          Xvfb :9 -screen 0 1400x1000x24 & sleep 2
+          export DISPLAY=:9
+          ~/TranscriptorReuniones/venv/bin/python ~/TranscriptorReuniones/app/ventana.pyw --lista > ventana.log 2>&1 & v=$!
+          sleep 15; import -window root ventana.png; kill -0 $v; cat ventana.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: ventana-linux, path: "ventana.*"}
+      - name: Desinstalar
+        run: ./instalar.sh --quitar && test ! -e ~/.config/autostart/reuniones-auto.desktop && ls ~/TranscriptorReuniones/grabaciones
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar en un equipo limpio
+        shell: cmd
+        run: |
+          mkdir "%APPDATA%\Claude"
+          echo {"mcpServers":{"otro":{"command":"x"}}}> "%APPDATA%\Claude\claude_desktop_config.json"
+          INSTALAR.bat -Nombre Prueba < nul
+      - shell: pwsh
+        run: |
+          $c = (Get-Content "$env:APPDATA\Claude\claude_desktop_config.json" -Raw | ConvertFrom-Json).mcpServers
+          if (-not ($c.otro -and $c.reuniones)) { throw 'config de Claude mal' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Startup'))\Reunion automatica.lnk")) { throw 'sin arranque' }
+          Add-Type -AssemblyName System.Speech
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $s.SetOutputToWaveFile("$pwd\a.wav"); $s.Speak('Hola, buenos días. Hoy tenemos que revisar el presupuesto de la web nueva.')
+          $s.SetOutputToWaveFile("$pwd\b.wav"); $s.Speak('De acuerdo. El presupuesto son tres mil euros y la entrega es el viernes.'); $s.Dispose()
+          Measure-Command { & "$HOME\TranscriptorReuniones\venv\Scripts\python.exe" tests\reunion_falsa.py "$HOME\TranscriptorReuniones\app" a.wav b.wav | Out-Host } | % TotalSeconds
+          if ($LASTEXITCODE) { throw 'falla' }
+      - shell: cmd
+        run: DESINSTALAR.bat < nul
