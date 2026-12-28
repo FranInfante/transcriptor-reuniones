@@ -47,6 +47,7 @@ if [ -z "$uv" ]; then
   curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$dir/uv" sh
   uv="$dir/uv/uv"
 fi
+trap '[ $? = 0 ] || { [ -x "$dir/auto.sh" ] && [ ! -e "$dir/auto-apagada" ] && setsid "$dir/auto.sh" >/dev/null 2>&1 & }' EXIT
 pkill -f "$dir/auto.sh" || true
 pkill -f "$dir/app/autoreunion.pyw" || true
 
@@ -63,4 +64,8 @@ rm -rf "$dir/app"
 cp -r "$aqui/app" "$dir/app"
 
 echo "4/4 Configurando…"
+if [ "${1:-}" = --actualizar ]; then
+  set -- --sin-modelos --sin-claude
+  [ ! -e "$dir/auto-apagada" ] || set -- "$@" --sin-auto
+fi
 "$py" "$dir/app/configurar.py" "$@"

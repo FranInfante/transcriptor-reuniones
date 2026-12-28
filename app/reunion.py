@@ -240,7 +240,7 @@ class Grabadora:
         else:
             slug = re.sub(r"[^a-z0-9áéíóúñü]+", "-", (nombre or datetime.now().strftime("reunion-%H%M")).lower()).strip("-")
             self.carpeta = Path(base or carpeta_base()) / f"{datetime.now():%Y-%m-%d}-{slug}"
-        self.carpeta.mkdir(parents=True, exist_ok=True)
+        self.carpeta.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.meta = {"plataforma": "manual", "titulo": nombre or "", "auto": False, **(meta or {}),
                      "inicio": datetime.now().isoformat(timespec="seconds")}
         self.guardar_meta()

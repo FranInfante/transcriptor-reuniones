@@ -294,6 +294,8 @@ if __name__ == "__main__":
     log.info("arranca la grabación automática (pid %d)", psutil.Process().pid)
     so.lanzar([so.python(), str(AQUI / "reunion.py"), "pendientes"], stdout=errores, stderr=errores)
     a = Auto()
+    import actualizar
+    threading.Thread(target=actualizar.vigilar, daemon=True).start()
     if so.WINDOWS:
         import bandeja_windows as bandeja
     else:

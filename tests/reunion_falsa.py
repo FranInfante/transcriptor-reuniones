@@ -3,6 +3,7 @@ Uso: reunion_falsa.py <carpeta app> <yo.wav> <ellos.wav>"""
 import asyncio
 import json
 import os
+import re
 import sys
 import wave
 from datetime import datetime
@@ -53,7 +54,9 @@ async def por_mcp():
             return txt
         assert d.name in await llama("listar_reuniones")
         assert "Prueba" in await llama("leer_reunion", id=d.name)
-        assert d.name in await llama("buscar_en_reuniones", texto="presupuesto")
+        # una palabra que sí salió: la voz sintética del equipo de pruebas puede ser inglesa
+        dicho = max(re.findall(r"\w+", t.split(":** ", 1)[1].splitlines()[0]), key=len)
+        assert d.name in await llama("buscar_en_reuniones", texto=dicho)
         voz = next(v for v, _ in r.voces_de(d) if v != r.mi_nombre())
         await llama("nombrar_voz", id=d.name, voz=voz, nombre="Ana")
         assert "Ana:**" in (d / "transcripcion.md").read_text(encoding="utf-8")

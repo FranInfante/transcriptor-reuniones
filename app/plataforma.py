@@ -49,6 +49,7 @@ def lanzar(orden, **kw):
     else:
         kw.setdefault("start_new_session", True)
     kw.setdefault("stdin", subprocess.DEVNULL)
+    kw.setdefault("cwd", DATOS)  # no retener la carpeta app: el actualizador la sustituye
     return subprocess.Popen(orden, **kw)
 
 

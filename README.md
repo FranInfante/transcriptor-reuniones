@@ -32,6 +32,6 @@ Avisa a los demás de que grabas.
 - **Navegador:** en Windows graba solo si la pestaña parece una reunión. En Linux con Wayland no se pueden leer los títulos, así que graba siempre que el navegador use el micro más de 15 segundos.
 - **Discord** con un juego abierto no cuenta como reunión.
 - **Dónde está todo:** en `TranscriptorReuniones`, dentro de tu carpeta de usuario (`grabaciones`, `config.json`).
-- **Actualizar:** descarga la versión nueva y vuelve a instalar. No borra nada.
+- **Actualizar:** se actualiza sola; mira una vez al día si hay versión nueva y nunca lo hace durante una reunión. Para que no lo haga: `"actualizar": false` en `config.json`.
 - **Quitar:** `DESINSTALAR.bat` o `./instalar.sh --quitar`. Las grabaciones se quedan.
 - **Mac:** no funciona.

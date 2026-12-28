@@ -22,6 +22,13 @@ jobs:
       - run: |
           espeak-ng -v es -s 140 -w a.wav "Hola, buenos días. Hoy tenemos que revisar el presupuesto de la web nueva."
           espeak-ng -v es+f3 -s 140 -w b.wav "De acuerdo. El presupuesto son tres mil euros y la fecha de entrega es el viernes."
+      - name: Actualizarse sola
+        run: |
+          d=~/TranscriptorReuniones; echo 9.9.9 > app/VERSION
+          "$d/venv/bin/python" -c "import sys,pathlib; sys.path.insert(0,'$d/app'); import actualizar as a; a.instalar(pathlib.Path('$PWD'))"
+          for i in $(seq 60); do sleep 2; grep -q "Listo\|rror" "$d/actualizacion.log" && break; done
+          tail -6 "$d/actualizacion.log"; test "$(cat "$d/app/VERSION")" = 9.9.9
+          pkill -f auto.sh || true; pkill -f autoreunion.pyw || true
       - name: Transcribir y conexión con Claude
         run: time ~/TranscriptorReuniones/venv/bin/python tests/reunion_falsa.py ~/TranscriptorReuniones/app a.wav b.wav
       - name: Grabación automática
@@ -59,5 +66,14 @@ jobs:
           $s.SetOutputToWaveFile("$pwd\b.wav"); $s.Speak('De acuerdo. El presupuesto son tres mil euros y la entrega es el viernes.'); $s.Dispose()
           Measure-Command { & "$HOME\TranscriptorReuniones\venv\Scripts\python.exe" tests\reunion_falsa.py "$HOME\TranscriptorReuniones\app" a.wav b.wav | Out-Host } | % TotalSeconds
           if ($LASTEXITCODE) { throw 'falla' }
+      - name: Actualizarse sola
+        shell: pwsh
+        run: |
+          $d = "$HOME\TranscriptorReuniones"
+          Set-Content app\VERSION 9.9.9
+          Start-Process "$d\venv\Scripts\python.exe" "-c `"import sys,pathlib; sys.path.insert(0, r'$d\app'); import actualizar as a; a.instalar(pathlib.Path(r'$pwd'))`""
+          foreach ($i in 1..60) { Start-Sleep 2; if ((Get-Content "$d\actualizacion.log" -Raw -ErrorAction SilentlyContinue) -match 'Listo|ERROR') { break } }
+          Get-Content "$d\actualizacion.log" | Select-Object -Last 6
+          if ((Get-Content "$d\app\VERSION") -ne '9.9.9') { throw 'no se ha actualizado' }
       - shell: cmd
         run: DESINSTALAR.bat < nul
