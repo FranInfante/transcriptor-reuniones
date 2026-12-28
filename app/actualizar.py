@@ -1,9 +1,12 @@
 """Actualización automática: una vez al día mira si hay versión nueva en GitHub y la instala.
+Solo instala un zip firmado con la clave del autor, que no está en GitHub.
 Solo lo lanza la grabación automática, y nunca mientras se graba, se transcribe o está abierta la ventana.
 Se apaga con "actualizar": false en config.json."""
-import hashlib
+import base64
+import io
 import json
 import logging
+import os
 import shutil
 import subprocess
 import time
@@ -11,12 +14,14 @@ import urllib.request
 import zipfile
 
 import psutil
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 import plataforma as so
 import reunion as r
 
 URL = "https://api.github.com/repos/FranInfante/transcriptor-reuniones/releases/latest"
 FICHERO = "transcriptor-reuniones.zip"
+FIRMA = Ed25519PublicKey.from_public_bytes(base64.b64decode("+GkZmnSf5ULJXHREHh9Cyx+aC/Zia7lTGpY8SirXmyc="))
 log = logging.getLogger("auto")
 
 
@@ -44,17 +49,19 @@ def bajar_nueva():
         ultima = json.load(f)
     if numero(ultima["tag_name"]) <= numero(version()):
         return None
-    a = next(x for x in ultima["assets"] if x["name"] == FICHERO)
-    with abrir(a["browser_download_url"]) as f:
+    url = {x["name"]: x["browser_download_url"] for x in ultima["assets"]}
+    with abrir(url[FICHERO]) as f:
         datos = f.read()
-    if a.get("digest") != "sha256:" + hashlib.sha256(datos).hexdigest():
-        raise ValueError("la descarga no coincide con su huella")
+    with abrir(url[FICHERO + ".firma"]) as f:
+        FIRMA.verify(base64.b64decode(f.read()), datos)  # si no es la del autor, salta aquí
+    z = zipfile.ZipFile(io.BytesIO(datos))
+    # la versión firmada manda: que nadie cuele un zip antiguo con un número nuevo
+    if numero(z.read("transcriptor-reuniones/app/VERSION").decode()) <= numero(version()):
+        raise ValueError("el zip no es más nuevo")
     d = so.DATOS / "actualizacion"
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
-    (d / FICHERO).write_bytes(datos)
-    with zipfile.ZipFile(d / FICHERO) as z:
-        z.extractall(d)
+    z.extractall(d)
     log.info("versión nueva %s (ahora %s)", ultima["tag_name"], version())
     return d / "transcriptor-reuniones"
 
@@ -65,7 +72,9 @@ def instalar(d):
     else:
         orden = ["bash", str(d / "instalar.sh"), "--actualizar"]
     with open(so.DATOS / "actualizacion.log", "w", encoding="utf-8") as f:
-        so.lanzar(orden, stdout=f, stderr=subprocess.STDOUT)
+        # PowerShell 7 deja una ruta de módulos que rompe el PowerShell de Windows
+        so.lanzar(orden, stdout=f, stderr=subprocess.STDOUT,
+                  env={k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"})
 
 
 def vigilar():

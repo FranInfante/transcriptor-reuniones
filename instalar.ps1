@@ -20,7 +20,9 @@ Write-Host '1/4 Preparando...'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $dir 'python'  # todo dentro de la misma carpeta
 $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
+if (-not $uv -and (Test-Path (Join-Path $dir 'uv\uv.exe'))) { $uv = Join-Path $dir 'uv\uv.exe' }
 if (-not $uv) {
+    if ($Actualizar) { throw 'falta uv: vuelve a pasar INSTALAR.bat' }  # nada de internet sin firmar
     $env:UV_UNMANAGED_INSTALL = Join-Path $dir 'uv'
     Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
     $uv = Join-Path $dir 'uv\uv.exe'

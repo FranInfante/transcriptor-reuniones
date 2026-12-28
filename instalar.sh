@@ -43,7 +43,9 @@ if [ ${#faltan[@]} -gt 0 ]; then
   fi
 fi
 uv="$(command -v uv || true)"
+if [ -z "$uv" ] && [ -x "$dir/uv/uv" ]; then uv="$dir/uv/uv"; fi
 if [ -z "$uv" ]; then
+  [ "${1:-}" != --actualizar ] || { echo "ERROR: falta uv: vuelve a pasar ./instalar.sh"; exit 1; }
   curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$dir/uv" sh
   uv="$dir/uv/uv"
 fi
